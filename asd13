@@ -1,0 +1,224 @@
+-- Brainrot Script Ultimate v2 | Teleport + Auto Collect + Auto Farm + ESP
+-- Автоматически определяет все цели в игре (кнопки, гранаты, подарки и т.д.)
+-- Работает с Delta Executor и другими экзекуторами
+
+local player = game.Players.LocalPlayer
+local mouse = player:GetMouse()
+
+-- ========== НАСТРОЙКИ (можно менять) ==========
+local autoCollectRadius = 15      -- радиус авто-сбора
+local farmDelay = 1.2             -- задержка между телепортами при авто-фарме
+local espColor = Color3.fromRGB(255, 50, 50)
+
+-- ========== ФУНКЦИЯ ПОИСКА ЦЕЛЕЙ ==========
+local function getTargets()
+    local targets = {}
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        -- Проверяем, является ли объект частью (BasePart) и имеет ли он интерактивные компоненты
+        if obj:IsA("BasePart") and obj.Name then
+            local name = obj.Name:lower()
+            -- Ищем по ключевым словам
+            local isTarget = name:find("button") or
+                            name:find("brainrot") or
+                            name:find("grenade") or
+                            name:find("present") or
+                            name:find("gift") or
+                            name:find("collect") or
+                            name:find("click")
+            -- Также проверяем наличие ProximityPrompt или ClickDetector (для надёжности)
+            if isTarget or obj:FindFirstChildWhichIsA("ProximityPrompt") or obj:FindFirstChildWhichIsA("ClickDetector") then
+                table.insert(targets, obj)
+            end
+        end
+    end
+    return targets
+end
+
+-- ========== СОЗДАНИЕ GUI ==========
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "BrainrotGUI"
+screenGui.Parent = player.PlayerGui
+screenGui.ResetOnSpawn = false
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 280, 0, 220)
+mainFrame.Position = UDim2.new(0.02, 0, 0.1, 0)
+mainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+mainFrame.BorderSizePixel = 2
+mainFrame.BorderColor3 = Color3.fromRGB(0, 200, 255)
+mainFrame.Parent = screenGui
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0.15, 0)
+title.BackgroundTransparency = 1
+title.Text = "🧠 BRAINROT SCRIPT 🧠"
+title.TextColor3 = Color3.fromRGB(0, 200, 255)
+title.TextScaled = true
+title.Font = Enum.Font.GothamBold
+title.Parent = mainFrame
+
+-- Кнопка телепорта
+local teleportBtn = Instance.new("TextButton")
+teleportBtn.Size = UDim2.new(0.9, 0, 0.2, 0)
+teleportBtn.Position = UDim2.new(0.05, 0, 0.18, 0)
+teleportBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
+teleportBtn.Text = "🚀 ТЕЛЕПОРТ"
+teleportBtn.TextColor3 = Color3.new(1,1,1)
+teleportBtn.Parent = mainFrame
+
+-- Кнопка авто-сбора
+local autoCollectBtn = Instance.new("TextButton")
+autoCollectBtn.Size = UDim2.new(0.9, 0, 0.2, 0)
+autoCollectBtn.Position = UDim2.new(0.05, 0, 0.4, 0)
+autoCollectBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
+autoCollectBtn.Text = "🤖 АВТО-СБОР: ВКЛ"
+autoCollectBtn.TextColor3 = Color3.new(1,1,1)
+autoCollectBtn.Parent = mainFrame
+
+-- Кнопка авто-фарма
+local autoFarmBtn = Instance.new("TextButton")
+autoFarmBtn.Size = UDim2.new(0.9, 0, 0.2, 0)
+autoFarmBtn.Position = UDim2.new(0.05, 0, 0.62, 0)
+autoFarmBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
+autoFarmBtn.Text = "🚜 АВТО-ФАРМ: ВЫКЛ"
+autoFarmBtn.TextColor3 = Color3.new(1,1,1)
+autoFarmBtn.Parent = mainFrame
+
+-- Кнопка ESP
+local espBtn = Instance.new("TextButton")
+espBtn.Size = UDim2.new(0.9, 0, 0.2, 0)
+espBtn.Position = UDim2.new(0.05, 0, 0.84, 0)
+espBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
+espBtn.Text = "👁️ ESP: ВКЛ"
+espBtn.TextColor3 = Color3.new(1,1,1)
+espBtn.Parent = mainFrame
+
+-- ========== СОСТОЯНИЯ ==========
+local autoCollectEnabled = true
+local autoFarmEnabled = false
+local espEnabled = true
+
+-- ========== ФУНКЦИЯ СБОРА ==========
+local function collectObject(obj)
+    local prompt = obj:FindFirstChildWhichIsA("ProximityPrompt")
+    if prompt then
+        prompt:InputHoldBegin()
+        task.wait(0.1)
+        prompt:InputHoldEnd()
+    else
+        local click = obj:FindFirstChild("ClickDetector")
+        if click then
+            click:Click()
+        end
+    end
+end
+
+-- ========== ТЕЛЕПОРТ ==========
+teleportBtn.MouseButton1Click:Connect(function()
+    local char = player.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    local nearest = nil
+    local minDist = math.huge
+    for _, obj in ipairs(getTargets()) do
+        local dist = (obj.Position - root.Position).Magnitude
+        if dist < minDist then
+            minDist = dist
+            nearest = obj
+        end
+    end
+    if nearest then
+        root.CFrame = CFrame.new(nearest.Position + Vector3.new(0, 2, 0))
+    end
+end)
+
+-- ========== АВТО-СБОР ==========
+task.spawn(function()
+    while true do
+        if autoCollectEnabled then
+            local char = player.Character
+            local root = char and char:FindFirstChild("HumanoidRootPart")
+            if root then
+                for _, obj in ipairs(getTargets()) do
+                    local dist = (obj.Position - root.Position).Magnitude
+                    if dist < autoCollectRadius then
+                        collectObject(obj)
+                    end
+                end
+            end
+        end
+        task.wait(0.5)
+    end
+end)
+
+-- ========== АВТО-ФАРМ ==========
+task.spawn(function()
+    while true do
+        if autoFarmEnabled then
+            local char = player.Character
+            local root = char and char:FindFirstChild("HumanoidRootPart")
+            if root then
+                local nearest = nil
+                local minDist = math.huge
+                for _, obj in ipairs(getTargets()) do
+                    local dist = (obj.Position - root.Position).Magnitude
+                    if dist < minDist then
+                        minDist = dist
+                        nearest = obj
+                    end
+                end
+                if nearest then
+                    root.CFrame = CFrame.new(nearest.Position + Vector3.new(0, 2, 0))
+                    task.wait(farmDelay)
+                    collectObject(nearest)
+                end
+            end
+        end
+        task.wait(0.5)
+    end
+end)
+
+-- ========== ESP (ПОДСВЕТКА) ==========
+local highlights = {}
+local function updateESP()
+    for _, h in pairs(highlights) do
+        if h and h.Parent then h:Destroy() end
+    end
+    highlights = {}
+    if not espEnabled then return end
+    for _, obj in ipairs(getTargets()) do
+        local hl = Instance.new("Highlight")
+        hl.Adornee = obj
+        hl.FillColor = espColor
+        hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+        hl.FillTransparency = 0.4
+        hl.Parent = obj
+        table.insert(highlights, hl)
+    end
+end
+
+task.spawn(function()
+    while true do
+        updateESP()
+        task.wait(2)
+    end
+end)
+
+-- ========== ОБРАБОТЧИКИ КНОПОК GUI ==========
+autoCollectBtn.MouseButton1Click:Connect(function()
+    autoCollectEnabled = not autoCollectEnabled
+    autoCollectBtn.Text = autoCollectEnabled and "🤖 АВТО-СБОР: ВКЛ" or "🤖 АВТО-СБОР: ВЫКЛ"
+end)
+
+autoFarmBtn.MouseButton1Click:Connect(function()
+    autoFarmEnabled = not autoFarmEnabled
+    autoFarmBtn.Text = autoFarmEnabled and "🚜 АВТО-ФАРМ: ВКЛ" or "🚜 АВТО-ФАРМ: ВЫКЛ"
+end)
+
+espBtn.MouseButton1Click:Connect(function()
+    espEnabled = not espEnabled
+    espBtn.Text = espEnabled and "👁️ ESP: ВКЛ" or "👁️ ESP: ВЫКЛ"
+    updateESP()
+end)
+
+print("✅ Скрипт успешно загружен! Используй меню на экране.")
